@@ -1,38 +1,47 @@
-name: Linting client code
+name: CI
 
 on:
   pull_request:
-    branches:
-      - main
-      - development
+    branches: [master]
   push:
-    branches:
-      - main
-      - development
+    branches: [master]
 
 jobs:
-  run-linters:
-    name: Run linters
+  client:
+    name: Client (lint + build)
     runs-on: ubuntu-latest
-
-    steps:
-      - name: Check out Git repository
-        uses: actions/checkout@v3
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v1
-        with:
-          node-version: 18
-        
-      - uses: pnpm/action-setup@v2
-        with:
-            version: 8
-            run_install: |
-              - recursive: true
-                args: [--frozen-lockfile, --strict-peer-dependencies]
-              - args: [--global, gulp, prettier, typescript]
-          
-      # ESLint and Prettier must be in `package.json`
-      - name: Run linters
+    defaults:
+      run:
         working-directory: ./client
-        run : npm run lint
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run lint
+      - run: pnpm run build
+
+  server:
+    name: Server (build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 8
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build
