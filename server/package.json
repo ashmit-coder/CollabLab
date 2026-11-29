@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "migrate": "node-pg-migrate -m migrations"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "keywords": [],
   "author": "",
   "license": "MIT",
