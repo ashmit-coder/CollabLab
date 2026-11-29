@@ -35,17 +35,22 @@ export default function LandingPage() {
           </a>
           {auth.enabled &&
             auth.ready &&
-            (auth.userName ? (
+            (auth.user ? (
               <>
-                <span className="muted">Hi, {auth.userName}</span>
+                <span className="muted">Hi, {auth.user.name}</span>
                 <button className="btn btn--ghost btn--sm" onClick={auth.logout}>
                   Sign out
                 </button>
               </>
             ) : (
-              <button className="btn btn--ghost btn--sm" onClick={auth.login}>
-                Sign in
-              </button>
+              <>
+                <Link className="btn btn--ghost btn--sm" to="/signin">
+                  Sign in
+                </Link>
+                <Link className="btn btn--primary btn--sm" to="/signup">
+                  Sign up
+                </Link>
+              </>
             ))}
         </nav>
       </header>
@@ -58,7 +63,8 @@ export default function LandingPage() {
           </h1>
           <p className="lede">
             CollabLab is a shared canvas for brainstorming, diagrams and quick explanations. Start a board, send the
-            link, and see everyone's strokes and cursors as they happen. No account needed.
+            link, and see everyone's strokes and cursors as they happen. Jump in as a guest, or sign in to keep your
+            name.
           </p>
 
           <div className="hero-actions">

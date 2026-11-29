@@ -27,7 +27,7 @@ const DEFAULT_STYLE: Style = { stroke: "#1f2937", fill: "none", width: 4 };
  * Every object carries a stable `id`; local changes are sent as serialized objects,
  * and remote changes are applied by id.
  */
-export function useBoard(roomId: string, name: string | null) {
+export function useBoard(roomId: string, name: string | null, token: string | null = null) {
   const hostRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<fabric.Canvas | null>(null);
   const socketRef = useRef<BoardSocket | null>(null);
@@ -189,7 +189,7 @@ export function useBoard(roomId: string, name: string | null) {
     });
     resize.observe(host);
 
-    const socket = createSocket();
+    const socket = createSocket(token);
     socketRef.current = socket;
 
     const liveUpsert = throttle((obj: fabric.Object) => sendUpsert([obj]), 40);
@@ -419,7 +419,7 @@ export function useBoard(roomId: string, name: string | null) {
       setCursors({});
       setStatus("connecting");
     };
-  }, [roomId, name, applyToolMode, sendUpsert, sendRemove, setTool]);
+  }, [roomId, name, token, applyToolMode, sendUpsert, sendRemove, setTool]);
 
   // ---- keyboard shortcuts ----
 

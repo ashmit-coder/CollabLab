@@ -10,7 +10,8 @@ text and live cursors sync instantly between everyone on the board.
 - **Tools**: select, pen, eraser, rectangle, ellipse, triangle, line and text, with colors, stroke widths and fills.
 - **Shareable boards**: each board lives at `/board/<id>`; late joiners receive the current drawing.
 - **Export**: download the board as a PNG cropped to its content.
-- **Optional sign-in**: Keycloak can be enabled with env vars; otherwise people join as named guests.
+- **Optional accounts**: email/password sign-up and sign-in (bcrypt + JWT, stored in Postgres). Without a database,
+  everyone joins as a named guest.
 
 Keyboard shortcuts: `1`–`8` pick tools, `Del`/`Backspace` deletes the selection, `Esc` returns to select.
 
@@ -18,7 +19,7 @@ Keyboard shortcuts: `1`–`8` pick tools, `Del`/`Backspace` deletes the selectio
 
 ```
 client/   React + Vite + fabric.js front end
-server/   Express + Socket.IO server (boards are kept in memory)
+server/   Express + Socket.IO server (boards in memory, accounts in Postgres)
 ```
 
 ## Running locally
@@ -45,8 +46,7 @@ Open http://localhost:5173, click **Start a new board**, and open the same board
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `VITE_SERVER_URL` | `http://localhost:5000` | Where the Socket.IO server lives |
-| `VITE_KEYCLOAK_URL`, `VITE_KEYCLOAK_REALM`, `VITE_KEYCLOAK_CLIENT_ID` | unset | Set all three to enable Keycloak sign-in |
+| `VITE_SERVER_URL` | `http://localhost:5000` | Where the API and Socket.IO server live |
 
 **Server** (`server/.env`, see `server/.env.example`)
 
@@ -54,6 +54,12 @@ Open http://localhost:5173, click **Start a new board**, and open the same board
 | --- | --- | --- |
 | `PORT` | `5000` | HTTP/WebSocket port |
 | `CLIENT_ORIGIN` | any origin | Comma-separated list of allowed browser origins |
+| `POSTGRES_URL` | unset | Postgres connection used for accounts |
+| `SECRET_KEY` | unset | JWT signing secret; accounts are enabled only when this and `POSTGRES_URL` are set |
+| `DATABASE_URL` | unset | Used by `pnpm migrate up` (node-pg-migrate) to create the `users` table |
+
+To enable accounts: create a Postgres database, set the three variables above in `server/.env`, then run
+`pnpm migrate up` in `server/`.
 
 ## Notes
 

@@ -3,6 +3,8 @@ import http from "node:http";
 import express from "express";
 import cors from "cors";
 import { Server } from "socket.io";
+import { authRouter, initAuth, verifyToken } from "./auth";
+import { initDb } from "./db";
 import type { ClientToServerEvents, ServerToClientEvents } from "./protocol";
 import {
   ROOM_ID_PATTERN,
@@ -21,6 +23,8 @@ const PORT = Number(process.env.PORT) || 5000;
 // Defaults to allowing any origin, which is convenient for local development.
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN?.split(",").map((o) => o.trim()) ?? "*";
 
+const accountsEnabled = initAuth(initDb());
+
 const app = express();
 app.use(cors({ origin: CLIENT_ORIGIN }));
 app.use(express.json());
@@ -28,6 +32,8 @@ app.use(express.json());
 app.get("/", (_req, res) => {
   res.json({ status: true, message: "connection established" });
 });
+
+app.use("/api", authRouter);
 
 app.get("/health", (_req, res) => {
   res.json({ status: "ok", rooms: roomCount() });
@@ -41,6 +47,8 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(server, {
 
 io.on("connection", (socket) => {
   let roomId: string | null = null;
+  // Signed-in users join under their account name; guests choose their own.
+  const user = verifyToken(socket.handshake.auth?.token);
 
   socket.on("join", ({ roomId: requested, name }, ack) => {
     if (typeof ack !== "function") return;
@@ -48,7 +56,7 @@ io.on("connection", (socket) => {
     if (typeof requested !== "string" || !ROOM_ID_PATTERN.test(requested)) {
       return ack({ ok: false, error: "Invalid board id" });
     }
-    const cleanName = (typeof name === "string" ? name.trim() : "").slice(0, 40) || "Guest";
+    const cleanName = user?.name.slice(0, 40) || (typeof name === "string" ? name.trim() : "").slice(0, 40) || "Guest";
 
     roomId = requested;
     const room = getRoom(roomId);
@@ -97,5 +105,5 @@ io.on("connection", (socket) => {
 startRoomSweeper();
 
 server.listen(PORT, () => {
-  console.log(`CollabLab server listening on port ${PORT}`);
+  console.log(`CollabLab server listening on port ${PORT} (accounts ${accountsEnabled ? "enabled" : "disabled"})`);
 });

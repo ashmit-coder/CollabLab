@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useBoard, ConnectionStatus } from "../board/useBoard";
 import Avatar from "../components/Avatar";
 import Cursors from "../components/Cursors";
@@ -10,7 +10,7 @@ import Toolbar from "../components/Toolbar";
 import { useAuth } from "../lib/auth";
 import { BOARD_ID_PATTERN } from "../lib/ids";
 import { getStoredName, storeName } from "../lib/identity";
-import { SERVER_URL } from "../lib/socket";
+import { SERVER_URL } from "../lib/config";
 
 const STATUS_LABEL: Record<ConnectionStatus, string> = {
   connecting: "Connecting…",
@@ -22,12 +22,15 @@ const STATUS_LABEL: Record<ConnectionStatus, string> = {
 export default function BoardPage() {
   const { roomId = "" } = useParams();
   const auth = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const signInHref = `/signin?next=${encodeURIComponent(location.pathname)}`;
   const [guestName, setGuestName] = useState(getStoredName);
   const [editingName, setEditingName] = useState(false);
-  const name = auth.userName ?? guestName;
+  const name = auth.user?.name ?? guestName;
   const valid = BOARD_ID_PATTERN.test(roomId);
 
-  const board = useBoard(roomId, valid && auth.ready ? name : null);
+  const board = useBoard(roomId, valid && auth.ready ? name : null, auth.token);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -96,12 +99,17 @@ export default function BoardPage() {
             ))}
             {overflow > 0 && <span className="avatar avatar--more">+{overflow}</span>}
           </div>
-          {name && !auth.userName && (
+          {name && !auth.user && (
             <button className="btn btn--ghost btn--sm" onClick={() => setEditingName(true)} title="Change your name">
               {name}
             </button>
           )}
-          {auth.enabled && auth.userName && (
+          {auth.enabled && !auth.user && (
+            <Link className="btn btn--ghost btn--sm" to={signInHref}>
+              Sign in
+            </Link>
+          )}
+          {auth.user && (
             <button className="btn btn--ghost btn--sm" onClick={auth.logout}>
               Sign out
             </button>
@@ -147,7 +155,7 @@ export default function BoardPage() {
           onSubmit={saveName}
           onCancel={editingName ? () => setEditingName(false) : undefined}
           canSignIn={auth.enabled}
-          onSignIn={auth.login}
+          onSignIn={() => navigate(signInHref)}
         />
       )}
     </div>

@@ -1,12 +1,12 @@
 import { io, Socket } from "socket.io-client";
+import { SERVER_URL } from "./config";
 import type { ClientToServerEvents, ServerToClientEvents } from "./protocol";
 
 export type BoardSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
-export const SERVER_URL = (import.meta.env.VITE_SERVER_URL as string | undefined) ?? "http://localhost:5000";
-
-export function createSocket(): BoardSocket {
+export function createSocket(token: string | null): BoardSocket {
   return io(SERVER_URL, {
+    auth: token ? { token } : {},
     transports: ["websocket", "polling"],
     reconnectionDelayMax: 5000,
   });

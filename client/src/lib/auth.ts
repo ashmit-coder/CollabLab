@@ -1,67 +1,72 @@
-import Keycloak from "keycloak-js";
 import { createContext, useContext } from "react";
+import { SERVER_URL } from "./config";
 
-// Keycloak sign-in is optional. It is enabled only when all three variables are set
-// (see client/.env.example); otherwise everyone joins boards as a named guest.
-const config = {
-  url: import.meta.env.VITE_KEYCLOAK_URL as string | undefined,
-  realm: import.meta.env.VITE_KEYCLOAK_REALM as string | undefined,
-  clientId: import.meta.env.VITE_KEYCLOAK_CLIENT_ID as string | undefined,
-};
+// Accounts are optional: the server reports whether they're enabled (it needs Postgres + SECRET_KEY).
+// When they're off, everyone joins boards as a named guest.
 
-export const authEnabled = Boolean(config.url && config.realm && config.clientId);
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+}
 
 export interface AuthState {
   enabled: boolean;
   ready: boolean;
-  /** Display name of the signed-in user, or null for guests. */
-  userName: string | null;
-  login: () => void;
+  user: User | null;
+  token: string | null;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 
-const keycloak = authEnabled
-  ? new Keycloak({ url: config.url!, realm: config.realm!, clientId: config.clientId! })
-  : null;
+const TOKEN_KEY = "collablab:token";
 
-let initPromise: Promise<string | null> | null = null;
+export function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
 
-/** Initializes Keycloak once (safe under React StrictMode) and resolves to the user's name. */
-export function initAuth(): Promise<string | null> {
-  if (!keycloak) return Promise.resolve(null);
-  initPromise ??= keycloak
-    .init({
-      onLoad: "check-sso",
-      pkceMethod: "S256",
-      silentCheckSsoRedirectUri: `${window.location.origin}/silent-check-sso.html`,
-    })
-    .then((authenticated) => {
-      if (!authenticated) return null;
-      const token = keycloak.idTokenParsed as Record<string, unknown> | undefined;
-      const name = token?.name ?? token?.preferred_username ?? token?.email;
-      return typeof name === "string" ? name : null;
-    })
-    .catch((err) => {
-      console.error("Keycloak initialization failed; continuing as guest.", err);
-      return null;
+export function storeToken(token: string | null) {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Storage unavailable; the session just won't persist.
+  }
+}
+
+export async function api<T>(path: string, init: RequestInit & { token?: string | null } = {}): Promise<T> {
+  const { token, headers, ...rest } = init;
+  let res: Response;
+  try {
+    res = await fetch(`${SERVER_URL}/api${path}`, {
+      ...rest,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...headers,
+      },
     });
-  return initPromise;
-}
-
-export function login() {
-  void keycloak?.login();
-}
-
-export function logout() {
-  void keycloak?.logout({ redirectUri: window.location.origin });
+  } catch {
+    throw new Error("Can't reach the CollabLab server. Is it running?");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.message ?? `Request failed (${res.status})`);
+  return body as T;
 }
 
 export const AuthContext = createContext<AuthState>({
   enabled: false,
   ready: true,
-  userName: null,
-  login,
-  logout,
+  user: null,
+  token: null,
+  login: async () => {},
+  register: async () => {},
+  logout: () => {},
 });
 
 export function useAuth() {
