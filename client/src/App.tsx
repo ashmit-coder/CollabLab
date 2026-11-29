@@ -1,36 +1,34 @@
-import Keycloak from "keycloak-js";
-import "./App.css";
-import { createBrowserRouter, RouterProvider } from "react-router-dom";
-import Whiteboard from "./pages/Whiteboard";
+import { useState } from "react";
+import { Navigate, RouterProvider, createBrowserRouter } from "react-router-dom";
+import AuthProvider from "./lib/AuthProvider";
+import { newBoardId } from "./lib/ids";
+import AuthPage from "./pages/AuthPage";
+import BoardPage from "./pages/BoardPage";
 import LandingPage from "./pages/LandingPage";
+import NotFound from "./pages/NotFound";
+import "./App.css";
 
-const keycloak = new Keycloak({
-  url: "http://localhost:8180",
-  realm: "test",
-  clientId: "ashmit",
-});
-
-const router = createBrowserRouter([
-  {
-    errorElement: <div id="error">PAGE NOT FOUND, 404</div>,
-  },
-  {
-    path: "/whiteboard",
-    element: <Whiteboard />,
-  },
-  {
-    path: "/",
-    element: <LandingPage />,
-  },
-]);
-
-const user = keycloak.init({ onLoad: "login-required" });
-
-function App() {
-  user.then((_data) => {
-    console.log(JSON.parse(JSON.stringify(keycloak.idTokenParsed)));
-  });
-  return <RouterProvider router={router} />;
+function NewBoard() {
+  const [id] = useState(newBoardId);
+  return <Navigate to={`/board/${id}`} replace />;
 }
 
-export default App;
+const router = createBrowserRouter([
+  { path: "/", element: <LandingPage />, errorElement: <NotFound /> },
+  { path: "/board/:roomId", element: <BoardPage />, errorElement: <NotFound /> },
+  // Old links pointed at a single shared /whiteboard page; give them a fresh board instead.
+  { path: "/whiteboard", element: <NewBoard /> },
+  { path: "/signin", element: <AuthPage mode="signin" /> },
+  { path: "/signup", element: <AuthPage mode="signup" /> },
+  // Old development-branch route for the signed-in home page.
+  { path: "/mainpage", element: <Navigate to="/" replace /> },
+  { path: "*", element: <NotFound /> },
+]);
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <RouterProvider router={router} />
+    </AuthProvider>
+  );
+}
